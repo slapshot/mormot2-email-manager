@@ -9,3 +9,5 @@ Il core riceve messaggi già renderizzati, delega trasporto e credenziali tramit
 [Evidenze EMAIL-01A1](docs/evidence-EMAIL-01A1.md).
 
 [A2 qualification evidence](docs/evidence-EMAIL-01A2.md). EMAIL-01B adds real loopback TLS, process death and stress; qualification pending.
+
+[EMAIL-01B runtime PASS](docs/evidence-EMAIL-01B.md). Consumer indipendente candidato: `bash scripts/consumer-gate.sh`.

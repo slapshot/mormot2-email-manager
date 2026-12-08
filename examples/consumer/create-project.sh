@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+HERE="$(cd "$(dirname "$BASH_SOURCE")" && pwd)"
+PIN=7e5639b3b9f46742efcd61d48970192d6690c170
+[[ $# == 1 && ! -e "$1" && ! -L "$1" ]]
+mkdir -p "$1"
+DEST="$(realpath -e "$1")"
+cp -a "$HERE/template/." "$DEST/"
+git -C "$DEST" init -b main
+git -C "$DEST" submodule add -- https://github.com/slapshot/mormot2-email-manager.git dependencies/mormot2-email-manager
+git -C "$DEST/dependencies/mormot2-email-manager" checkout --detach "$PIN"
+git -C "$DEST" submodule update --init --recursive
+printf '%s\n' "$PIN" > "$DEST/email.pin"
+git -C "$DEST" add -- .gitignore .gitmodules email.pin src templates scripts README.md dependencies/mormot2-email-manager
+GIT_AUTHOR_NAME='Email Consumer Fixture' GIT_AUTHOR_EMAIL='fixture@example.invalid' GIT_COMMITTER_NAME='Email Consumer Fixture' GIT_COMMITTER_EMAIL='fixture@example.invalid' git -C "$DEST" commit -m 'Independent Email Manager consumer'
+git -C "$DEST" submodule status --recursive

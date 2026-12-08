@@ -16,3 +16,5 @@ Linux x86-64, FPC 3.2.5, mORMot2 18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff, dynam
 [EMAIL-01A1 evidence](docs/evidence-EMAIL-01A1.md).
 
 [A2 qualification evidence](docs/evidence-EMAIL-01A2.md). EMAIL-01B adds real loopback TLS, process death and stress; qualification pending.
+
+[EMAIL-01B runtime qualification PASS](docs/evidence-EMAIL-01B.md). Independent consumer candidate: `bash scripts/consumer-gate.sh`; see [consumer README](examples/consumer/README.md).
