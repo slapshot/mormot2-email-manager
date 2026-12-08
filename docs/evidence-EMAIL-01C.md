@@ -1,0 +1,5 @@
+# EMAIL-01C — independent consumer PASS (2026-12-08)
+
+Generator c5f0d7d969d015ef482150106833e610db9c9424, Email Manager gitlink 7e5639b3b9f46742efcd61d48970192d6690c170, nested SMTP Native gitlink 3885b7762d47dac31295d4c5970d045732ca3371. FPC 3.2.5 on Linux x86-64. Private archive SHA-256 5086b4c5a433c32083ecd03fa926ce6328ca949d501464bc80ce2adf05a54151; EXIT=0. First candidate failed because recursive update restored the staged default gitlink; corrected by staging the qualified gitlink before recursion. No Pascal production changes.
+
+Two independent consumer scenarios PASS: raw HTML with implicit TLS and Mustache with STARTTLS. Oracle verifies HTML escaping, MIME and Message-ID, persisted subject and rendered snapshot, accepted journal, integrity and foreign keys. Both clean processes report zero unfreed memory blocks. Build 253088 lines in 5.2 seconds, 57 upstream warnings, none in component or example code. ANSI-free log. The consumer uses a synthetic plaintext codec, never production credentials or operational DB. Independent review, Debian and product integration remain open.
