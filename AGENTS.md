@@ -1,0 +1,5 @@
+# Agent instructions
+
+Read actual code and tests first. Maintain OOP, GRASP, SOLID and explicit ownership. Preserve persisted ordinals, stable message identity, fenced finish and uncertain recovery; no remote I/O in database transactions. No product policies, branding, tenant administration, secrets or mandatory renderer in the core. Render before enqueue, protect final snapshot, never re-render on retry. Do not silently expand V1 limits or payload format. Use native mORMot2 tests; use independent oracles where needed. No private product material or raw evidence in public history. Review source, tests, licenses and documentation before publishing. Develop on dev; main promotion requires qualification and review.
+
+Console: green PASS, blue totals/metrics/zero leaks, red failures, yellow warnings, cyan headings, gray ordinary compilation. HB_GATE_COLOR=auto|always|never, honor NO_COLOR. Renderer after tee only; no ANSI in logs; preserve exit status and pipefail. Test renderer on success and failure. Evidence under build/evidence; no DB or secrets in archives.
