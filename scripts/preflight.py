@@ -15,7 +15,7 @@ if len(sys.argv) == 3 and sys.argv[1] == '--native-log':
     sys.exit(0)
 if len(sys.argv) != 1:
     raise SystemExit('Usage: preflight.py [--native-log LOG]')
-expected = {'core', 'delivery', 'outbox', 'outbox.sqlite', 'identity', 'validation'}
+expected = {'core', 'delivery', 'outbox', 'outbox.sqlite', 'identity', 'validation', 'worker', 'smtp', 'smtp.endpoint', 'smtp.diagnostics'}
 units = set()
 for p in sorted((root / 'src').glob('*.pas')):
     s = p.read_text()
@@ -23,8 +23,10 @@ for p in sorted((root / 'src').glob('*.pas')):
     if not unit or unit.group(1) + '.pas' != p.name:
         raise SystemExit('FAIL: invalid unit namespace: ' + p.name)
     units.add(unit.group(1).removeprefix('mormot.ext.email.'))
-    if re.search(r'(?i)heartbeat|infrasentinel|hestix|coachdiary|/home/|mormot\.ext\.smtp|PrepareMailTest|IMailQueueAdministration', s):
+    if re.search(r'(?i)heartbeat|infrasentinel|hestix|coachdiary|/home/|PrepareMailTest|IMailQueueAdministration', s):
         raise SystemExit('FAIL: product or transport coupling: ' + p.name)
+    if not p.name.startswith('mormot.ext.email.smtp') and re.search(r'(?i)mormot\.ext\.smtp\.', s):
+        raise SystemExit('FAIL: transport dependency outside adapter: ' + p.name)
     if p.name != 'mormot.ext.email.outbox.sqlite.pas' and re.search(r'(?i)mormot\.(db|orm|rest|soa|net)\.', s):
         raise SystemExit('FAIL: forbidden core import: ' + p.name)
 if units != expected:

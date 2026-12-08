@@ -3,7 +3,7 @@
 unit mormot.ext.email.outbox;
 {$mode delphi}{$H+}{$codepage utf8}
 interface
-uses mormot.ext.email.core, mormot.ext.email.delivery;
+uses SysUtils, mormot.ext.email.core, mormot.ext.email.delivery;
 
 const
   MAIL_OUTBOX_ENVELOPE_MAX = 16430; // Secret Manager: 16384 + header/tag
@@ -39,6 +39,16 @@ type
     function Finish(const Value: TMailClaim; const Completion: TMailFinish): TMailFinishStatus;
     /// Solo prima di avviare i worker, sotto ownership esclusiva dello store.
     procedure RecoverInterrupted(NowUtc: Int64);
+  end;
+
+  /// Storage failures cross the runtime boundary without a database dependency.
+  EMailOutboxStore = class(Exception);
+  /// Retryable storage contention only when no remote I/O has occurred.
+  EMailOutboxBusy = class(EMailOutboxStore);
+  /// Optional scheduling capability; separate to preserve the store ABI.
+  IMailOutboxSchedule = interface
+    ['{F170E6E7-4899-41F0-96DD-7A29A452EAD5}']
+    function NextDueUtc: Int64;
   end;
 
   IMailQueueProfileReader = interface
@@ -102,7 +112,7 @@ function MailQueueFinalState(Outcome: TMailAttemptOutcome; Attempts: Integer;
   out DelaySeconds: Integer): TMailQueueState;
 
 implementation
-uses SysUtils, DateUtils, mormot.ext.email.identity;
+uses DateUtils, mormot.ext.email.identity;
 
 function TMailQueueItem.Valid: Boolean;
 var I: Integer;

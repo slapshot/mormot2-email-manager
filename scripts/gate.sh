@@ -11,17 +11,17 @@ if [[ -z "${NO_COLOR+x}" && ( "$COLOR_MODE" == always || ( "$COLOR_MODE" == auto
 mkdir -p build/evidence build/bin
 exec 9>build/evidence/.email-gate.lock
 flock -n 9 || { echo "Email gate already running"; exit 1; }
-STAGE="$(mktemp -d "$ROOT/build/evidence/.email-01a1.XXXXXX")"
+STAGE="$(mktemp -d "$ROOT/build/evidence/.email-01a2.XXXXXX")"
 FIXTURE="$(mktemp -d "$ROOT/build/.email-fixture.XXXXXX")"
-ARCHIVE="$ROOT/build/evidence/EMAIL-01A1.tar.xz"
+ARCHIVE="$ROOT/build/evidence/EMAIL-01A2.tar.xz"
 rm -f -- "$ARCHIVE"
 publish() {
   local rc=$1 temp
   trap - EXIT
   if (( rc != 0 )); then
-    printf '===== EMAIL-01A1 FAIL (exit=%s) =====\n' "$rc" >> "$STAGE/gate.log"
-    if (( RENDER )); then printf '\033[31m===== EMAIL-01A1 FAIL (exit=%s) =====\033[0m\n' "$rc" >&2
-    else printf '===== EMAIL-01A1 FAIL (exit=%s) =====\n' "$rc" >&2; fi
+    printf '===== EMAIL-01A2 FAIL (exit=%s) =====\n' "$rc" >> "$STAGE/gate.log"
+    if (( RENDER )); then printf '\033[31m===== EMAIL-01A2 FAIL (exit=%s) =====\033[0m\n' "$rc" >&2
+    else printf '===== EMAIL-01A2 FAIL (exit=%s) =====\n' "$rc" >&2; fi
   fi
   printf 'EXIT=%s\n' "$rc" > "$STAGE/status.log"
   rm -rf -- "$FIXTURE"
@@ -40,9 +40,16 @@ publish() {
 trap 'publish "$?"' EXIT
 run() (
   set -Eeuo pipefail
-  echo "===== EMAIL-01A1 START ====="
+  echo "===== EMAIL-01A2 START ====="
   git rev-parse HEAD
   [[ -z "$(git status --porcelain)" ]]
+  SMTP_DEP="$ROOT/dependencies/mormot2-smtp-native"
+  SMTP_PIN="$(cat scripts/smtp-native.pin)"
+  [[ "$(git -C "$SMTP_DEP" rev-parse --show-toplevel)" == "$SMTP_DEP" ]]
+  [[ "$(git -C "$SMTP_DEP" rev-parse HEAD)" == "$SMTP_PIN" ]]
+  [[ "$(git ls-tree HEAD dependencies/mormot2-smtp-native | awk '{print $1" "$3}')" == "160000 $SMTP_PIN" ]]
+  [[ -z "$(git -C "$SMTP_DEP" status --porcelain)" ]]
+  echo "SMTP Native=$SMTP_PIN"
   source scripts/mormot-pin.env
   MORMOT="$(realpath -e "${MORMOT_DIR:?Set MORMOT_DIR}")"
   FPC="$(command -v "${FPC_BIN:-fpc}")"
@@ -67,7 +74,7 @@ run() (
     for dir in "$src" "$src/core" "$src/net"; do cmd+=("-Fi$dir"); done
     for dir in core crypt lib net app misc; do cmd+=("-Fu$src/$dir"); done
     if [[ "$mode" == native ]]; then
-      cmd+=(-dNOSQLITE3STATIC "-Fu$src/db" "-Fu$src/orm" "-Fu$src/rest" "-Fu$src/soa")
+      cmd+=(-dNOSQLITE3STATIC -dEMAIL_NATIVE_TESTS "-Fu$SMTP_DEP/src" "-Fu$src/db" "-Fu$src/orm" "-Fu$src/rest" "-Fu$src/soa")
     fi
     cmd+=("-Fl$MORMOT/static/x86_64-linux" "-Fu$ROOT/src" "-Fu$ROOT/tests/native" "-FU$out/units" "-FE$out" "-o$out/$name" "$ROOT/$target")
     "${cmd[@]}" 2>&1 | tee "$STAGE/$name-build.log"
@@ -80,7 +87,7 @@ run() (
   for unit in core validation identity delivery outbox; do
     grep -Fxiq "mormot.ext.email.$unit.ppu" "$STAGE/email-core-probe-units.log"
   done
-  if grep -Ei '^(mormot\.(db\.|orm\.|net\.|rest\.|soa\.|core\.(mvc|test))|mormot\.ext\.(smtp\.|email\.outbox\.sqlite))' "$STAGE/email-core-probe-units.log"; then
+  if grep -Ei '^(mormot\.(db\.|orm\.|net\.|rest\.|soa\.|core\.(mvc|test))|mormot\.ext\.(smtp\.|email\.(outbox\.sqlite|worker|smtp)))' "$STAGE/email-core-probe-units.log"; then
     echo "Forbidden core dependency" >&2; exit 1
   fi
   (cd "$FIXTURE"; HEAPTRC="log=$STAGE/core-heap.log" "$CORE") | tee "$STAGE/core.log"
@@ -96,12 +103,12 @@ run() (
   echo "SQLITE_SOURCE_ID=$SOURCE_ID"
   [[ "$VERSION" == 3.54.1 ]]
   [[ "$SOURCE_ID" == '2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6alt1' ]]
-  (cd "$FIXTURE"; HEAPTRC="log=$STAGE/native-heap.log" "$TEST") | tee "$STAGE/native.log"
+  (cd "$FIXTURE"; HEAPTRC="log=$STAGE/native-heap.log" timeout 120 "$TEST") | tee "$STAGE/native.log"
   python3 scripts/preflight.py --native-log "$STAGE/native.log"
   for f in "$STAGE"/{native,version,source}-heap.log; do
     grep -E '^[[:space:]]*0 unfreed memory blocks' "$f"
   done
-  echo "===== EMAIL-01A1 PASS ====="
+  echo "===== EMAIL-01A2 PASS ====="
 )
 # No conditional invocation of run; preserve errexit inside the pipeline.
 if (( RENDER )); then

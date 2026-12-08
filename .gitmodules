@@ -1,0 +1,3 @@
+[submodule "dependencies/mormot2-smtp-native"]
+	path = dependencies/mormot2-smtp-native
+	url = https://github.com/slapshot/mormot2-smtp-native.git

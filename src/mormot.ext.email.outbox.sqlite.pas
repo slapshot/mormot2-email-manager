@@ -40,10 +40,9 @@ type
   /// il batch di recovery degli in-flight (ancora nello stato precedente).
   TMailTerminalWriter = procedure(Db: TSqlDataBase; const JobId: string;
     State: TMailQueueState; NowUtc: Int64);
-  EMailOutboxStore = class(Exception);
-  /// SQLite non ha completato la transazione e il rollback è confermato.
-  EMailOutboxBusy = class(EMailOutboxStore);
-  TSqliteMailOutbox = class(TInterfacedObject,IMailOutboxStore)
+  EMailOutboxStore = mormot.ext.email.outbox.EMailOutboxStore;
+  EMailOutboxBusy = mormot.ext.email.outbox.EMailOutboxBusy;
+  TSqliteMailOutbox = class(TInterfacedObject,IMailOutboxStore,IMailOutboxSchedule)
   private
     FDb: TSqlDataBase;
     FGate: TRTLCriticalSection;
