@@ -25,3 +25,5 @@ classDiagram
 See source for actual declarations. No application-specific administration or template factory in core.
 
 A1 local gate PASS at the tested commit: [aggregate evidence](evidence-EMAIL-01A1.md). Subsequent milestones remain open.
+
+[A2 qualification evidence](evidence-EMAIL-01A2.md). EMAIL-01B adds real loopback TLS, process death and stress; qualification pending.

@@ -27,7 +27,7 @@
              s ~ /(^|[[:space:]])fatal error([[:space:]]|:|$)/) color = "31"
     else if (s ~ /(^|[[:space:]])warning(:|[[:space:]]|$)/ ||
              s ~ /^[[:space:]]*[0-9]+ warning\(s\) issued/) color = "33"
-    else if (s ~ /^[[:space:]]*[0-9,]+ lines compiled/ || s ~ /^native_result / || s ~ /^sqlite_version=/) color = "94"
+    else if (s ~ /^[[:space:]]*[0-9,]+ lines compiled/ || s ~ /^(native_result|runtime_result) / || s ~ /^sqlite_version=/) color = "94"
     else if (s ~ /^===== /) color = "36"
     else if (s ~ /^compiling / || s ~ /^linking /) color = "90"
     if (color != "") printf "\033[%sm%s\033[0m\n", color, line

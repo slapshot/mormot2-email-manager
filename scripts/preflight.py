@@ -33,6 +33,6 @@ if units != expected:
     raise SystemExit('FAIL: unexpected source inventory')
 for p in (root / 'scripts').glob('*.sh'):
     subprocess.run(['bash','-n',str(p)], check=True)
-for p in (root / 'scripts').glob('*.py'):
+for p in list((root / 'scripts').glob('*.py')) + list((root / 'tests/integration').glob('*.py')):
     compile(p.read_text(), str(p), 'exec')
 print('===== STATIC PREFLIGHT PASS =====')

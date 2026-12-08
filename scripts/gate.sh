@@ -11,17 +11,17 @@ if [[ -z "${NO_COLOR+x}" && ( "$COLOR_MODE" == always || ( "$COLOR_MODE" == auto
 mkdir -p build/evidence build/bin
 exec 9>build/evidence/.email-gate.lock
 flock -n 9 || { echo "Email gate already running"; exit 1; }
-STAGE="$(mktemp -d "$ROOT/build/evidence/.email-01a2.XXXXXX")"
+STAGE="$(mktemp -d "$ROOT/build/evidence/.email-01b.XXXXXX")"
 FIXTURE="$(mktemp -d "$ROOT/build/.email-fixture.XXXXXX")"
-ARCHIVE="$ROOT/build/evidence/EMAIL-01A2.tar.xz"
+ARCHIVE="$ROOT/build/evidence/EMAIL-01B.tar.xz"
 rm -f -- "$ARCHIVE"
 publish() {
   local rc=$1 temp
   trap - EXIT
   if (( rc != 0 )); then
-    printf '===== EMAIL-01A2 FAIL (exit=%s) =====\n' "$rc" >> "$STAGE/gate.log"
-    if (( RENDER )); then printf '\033[31m===== EMAIL-01A2 FAIL (exit=%s) =====\033[0m\n' "$rc" >&2
-    else printf '===== EMAIL-01A2 FAIL (exit=%s) =====\n' "$rc" >&2; fi
+    printf '===== EMAIL-01B FAIL (exit=%s) =====\n' "$rc" >> "$STAGE/gate.log"
+    if (( RENDER )); then printf '\033[31m===== EMAIL-01B FAIL (exit=%s) =====\033[0m\n' "$rc" >&2
+    else printf '===== EMAIL-01B FAIL (exit=%s) =====\n' "$rc" >&2; fi
   fi
   printf 'EXIT=%s\n' "$rc" > "$STAGE/status.log"
   rm -rf -- "$FIXTURE"
@@ -40,7 +40,7 @@ publish() {
 trap 'publish "$?"' EXIT
 run() (
   set -Eeuo pipefail
-  echo "===== EMAIL-01A2 START ====="
+  echo "===== EMAIL-01B START ====="
   git rev-parse HEAD
   [[ -z "$(git status --porcelain)" ]]
   SMTP_DEP="$ROOT/dependencies/mormot2-smtp-native"
@@ -73,9 +73,11 @@ run() (
     local cmd=("$FPC" -MDelphi -O1 -g -gl -gh -Tlinux -Px86_64 -Se10 -B)
     for dir in "$src" "$src/core" "$src/net"; do cmd+=("-Fi$dir"); done
     for dir in core crypt lib net app misc; do cmd+=("-Fu$src/$dir"); done
-    if [[ "$mode" == native ]]; then
-      cmd+=(-dNOSQLITE3STATIC -dEMAIL_NATIVE_TESTS "-Fu$SMTP_DEP/src" "-Fu$src/db" "-Fu$src/orm" "-Fu$src/rest" "-Fu$src/soa")
+    if [[ "$mode" != core ]]; then
+      cmd+=(-dNOSQLITE3STATIC "-Fu$SMTP_DEP/src" "-Fu$src/db" "-Fu$src/orm" "-Fu$src/rest" "-Fu$src/soa")
     fi
+    if [[ "$mode" == native ]]; then cmd+=(-dEMAIL_NATIVE_TESTS); fi
+    if [[ "$mode" == fixture ]]; then cmd+=(-dEMAIL_SMTP_RUNTIME_FIXTURE); fi
     cmd+=("-Fl$MORMOT/static/x86_64-linux" "-Fu$ROOT/src" "-Fu$ROOT/tests/native" "-FU$out/units" "-FE$out" "-o$out/$name" "$ROOT/$target")
     "${cmd[@]}" 2>&1 | tee "$STAGE/$name-build.log"
     find "$out/units" -name '*.ppu' -printf '%f\n' | sort > "$STAGE/$name-units.log"
@@ -108,7 +110,11 @@ run() (
   for f in "$STAGE"/{native,version,source}-heap.log; do
     grep -E '^[[:space:]]*0 unfreed memory blocks' "$f"
   done
-  echo "===== EMAIL-01A2 PASS ====="
+  echo "===== BUILD LOOPBACK RUNTIME FIXTURE ====="
+  compile email-runtime-fixture tests/integration/email-runtime-fixture.lpr fixture
+  echo "===== TLS, SIGKILL RECOVERY AND WORKER STRESS ====="
+  python3 tests/integration/runtime-oracle.py "$ROOT/build/bin/email-runtime-fixture/email-runtime-fixture" "$STAGE" "$FIXTURE" | tee "$STAGE/runtime-oracle.log"
+  echo "===== EMAIL-01B PASS ====="
 )
 # No conditional invocation of run; preserve errexit inside the pipeline.
 if (( RENDER )); then
