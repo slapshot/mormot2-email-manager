@@ -4,6 +4,7 @@ uses cthreads, SysUtils, BaseUnix, mormot.core.base, mormot.core.os,
   mormot.core.variants, mormot.core.mustache,
   mormot.db.raw.sqlite3, mormot.db.raw.sqlite3.static,
   mormot.ext.email.core, mormot.ext.email.identity, mormot.ext.email.delivery,
+  mormot.ext.email.validation,
   mormot.ext.email.outbox, mormot.ext.email.outbox.sqlite, mormot.ext.email.worker,
   mormot.ext.email.smtp;
 type
@@ -58,11 +59,11 @@ begin
   Require(Result<>'','Empty content');
 end;
 procedure Run;
-var Db: TSqlDataBase; Store: IMailOutboxStore; F: TConsumerPorts;
+var Db, Reader: TSqlDataBase; Store: IMailOutboxStore; F: TConsumerPorts;
     Profiles: IMailQueueProfileReader; Codec: IMailQueuePayloadCodec;
     Credentials: IMailCredentialReader; Transport: IEmailTransport; Pool: TMailWorkerPool;
     Item: TMailQueueItem; M: TMailMessage; Path, Mode: string;
-    Port: Integer; Deadline: QWord; N: Int64; V: RawUtf8;
+    Port: Integer; Deadline: QWord; N: Int64; V: RawUtf8; Validation: TValidationResult;
 begin
   Require(ParamCount=5,'Expected database TLS port CA templates');
   Path := ParamStr(1); Mode := ParamStr(2); Port := StrToInt(ParamStr(3));
@@ -81,12 +82,13 @@ begin
   Item.Recipient := 'receiver@fixture.invalid'; Item.CreatedUtc := UnixTimeUtc;
   M := Default(TMailMessage); M.Recipient := Item.Recipient;
   M.Subject := 'Consumer snapshot'; M.Html := Render(ParamStr(5),Mode);
-  Require(M.Validate.IsValid,'Invalid message');
+  Validation := M.Validate;
+  Require(Validation.IsValid,'Invalid message');
   Item.Payload := Codec.Protect(Item,M);
   Require(Item.Valid,'Invalid payload');
   // No renderer is referenced by the worker or codec. Release source body.
   M := Default(TMailMessage);
-  Db := nil; Pool := nil;
+  Db := nil; Reader := nil; Pool := nil;
   try
     Db := TSqlDataBase.Create(Path); Db.UseCache := False; Db.BusyTimeout := 3000;
     Db.Execute('PRAGMA foreign_keys=ON');
@@ -98,28 +100,24 @@ begin
     try
       AppendMailOutboxInTransaction(Db,Item); Db.Commit;
     except if Db.TransactionActive then Db.RollBack; raise; end;
+    Reader := TSqlDataBase.Create(Path);
+    Reader.UseCache := False; Reader.BusyTimeout := 1000;
     Store := TSqliteMailOutbox.Create(Db);
     Pool := TMailWorkerPool.Create(Store,Profiles,Codec,Transport,Credentials,1);
     Pool.Start(nil);
-    // Inspect only after joining; use independent Python journal check.
+    // Read through a separate connection while the pool owns Db.
     Deadline := GetTickCount64+10000;
     repeat
       Sleep(10);
-      // A separate connection is unnecessary here: observer-free owner uses
-      // independent readonly lookup via a dedicated connection below.
       Require(Pool.State=mwsRunning,'Worker fault');
-      with TSqlDataBase.Create(Path) do
-      try
-        UseCache := False; BusyTimeout := 1000;
-        Execute('SELECT count(*) FROM MailOutbox WHERE State IN (3,4,5)',N);
-      finally Free; end;
+      Reader.Execute('SELECT count(*) FROM MailOutbox WHERE State IN (3,4,5)',N);
     until (N=1) or (GetTickCount64>=Deadline);
     Pool.RequestStop; Pool.Join;
     Require(N=1,'Delivery deadline');
     Db.Execute('SELECT count(*) FROM MailOutbox WHERE State=3',N);
     Require(N=1,'Message not accepted');
     WriteLn('CONSUMER_RESULT accepted=1');
-  finally Pool.Free; Store := nil; Db.Free; end;
+  finally Pool.Free; Store := nil; Reader.Free; Db.Free; end;
 end;
 begin
   fpUmask(&077);
