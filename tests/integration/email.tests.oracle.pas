@@ -70,6 +70,25 @@ begin
   end;
 end;
 
+function FixtureEnvironment(const HeapPath: string): RawUtf8;
+var
+  i: integer;
+  entry: string;
+begin
+  // At the pinned POSIX RunBuildEnv, roEnvAddExisting prepends the
+  // runner environment without replacing duplicate keys. Supply exactly
+  // one HEAPTRC while preserving PATH and the dynamic library search path.
+  result := RawUtf8('HEAPTRC=log=' + HeapPath) + #0;
+  for i := 1 to GetEnvironmentVariableCount do
+  begin
+    entry := GetEnvironmentString(i);
+    if (entry <> '') and (Copy(entry, 1, 8) <> 'HEAPTRC=') and
+       (Pos(#10, entry) = 0) then
+      result := result + RawUtf8(entry) + #0;
+  end;
+  result := result + #0;
+end;
+
 function Execute(const Args: array of TRunArg; const Directory, Env: string;
   DeadlineMs: cardinal; out Output: RawByteString;
   const Input: RawByteString = ''; PipeInput: boolean = false): integer;
@@ -79,7 +98,7 @@ var
 begin
   p := TExternalProcess.Create;
   try
-    options := RUN_PROCESS + [roEnvAddExisting, roCloseChildren];
+    options := RUN_PROCESS + [roCloseChildren];
     if PipeInput then
     begin
       options := options - [roStdinNull] + [roStdinPipe];
@@ -176,7 +195,7 @@ begin
   if FileExists(heap) or FileExists(path) then
     raise Exception.Create('Stale oracle fixture');
   code := Execute([binary, 'stress', path, IntToStr(WORKLOAD),
-    IntToStr(Workers), 'none', '0', ''], root, 'HEAPTRC=log=' + heap + #0#0,
+    IntToStr(Workers), 'none', '0', ''], root, FixtureEnvironment(heap),
     90000, output);
   Check(code = 0, name + ' child exit');
   Check(Pos('fixture-password', output) = 0, name + ' no password');
@@ -187,7 +206,8 @@ begin
   Check(Pos('RUNTIME_RESULT mode=stress calls=512 workers=' +
     IntToStr(Workers) + ' elapsed_ms=', output) > 0, name + ' exact workload result');
   Check(FileExists(heap), name + ' heap exists');
-  Check(CleanHeap(heap), name + ' heap clean');
+  if FileExists(heap) then
+    Check(CleanHeap(heap), name + ' heap clean');
   // Do not open via the product store: read-only independent SQL observations.
   db := TSqlDataBase.Create(path, '', SQLITE_OPEN_READONLY);
   try
@@ -308,21 +328,21 @@ begin
   try
     child := TExternalProcess.Create;
     try
-      env := 'HEAPTRC=log='+heap+#0#0;
+      env := FixtureEnvironment(heap);
       runMode := 'wire';
       if Scenario = 'crash' then
       begin
         runMode := 'crash';
-        env := 'HEAPTRC=log=/dev/null'#0#0;
+        env := FixtureEnvironment('/dev/null');
       end;
       if Consumer then
         RequireOracle(child.Start([binary,path,Mode,IntToStr(peer.Port),
           TlsDir+'/ca.pem',RequiredEnv('EMAIL_ORACLE_TEMPLATES')],env,root,
-          RUN_PROCESS+[roEnvAddExisting,roCloseChildren]), 'start consumer')
+          RUN_PROCESS+[roCloseChildren]), 'start consumer')
       else
         RequireOracle(child.Start([binary,runMode,path,'1','1',Mode,
           IntToStr(peer.Port),TlsDir+'/ca.pem'],env,root,
-          RUN_PROCESS+[roEnvAddExisting,roCloseChildren]), 'start runtime');
+          RUN_PROCESS+[roCloseChildren]), 'start runtime');
       wireData := peer.Exchange(Mode,Scenario);
       output := '';
       if Scenario = 'crash' then
@@ -429,7 +449,8 @@ begin
         db.Execute('SELECT count(*)'+predicate+'o.DueUtc=0',n);
       Check(n=1,name+' exact retry deadline');
       Check(FileExists(heap),name+' heap exists');
-      Check(CleanHeap(heap),name+' heap clean');
+      if FileExists(heap) then
+        Check(CleanHeap(heap),name+' heap clean');
     end;
   finally
     db.Free;
@@ -439,13 +460,14 @@ begin
     heap := stage+'/'+name+'-recover-heap.log';
     RequireOracle(not FileExists(heap),'stale recovery heap');
     code := Execute([binary,'recover',path,'1','1','none','0',''],root,
-      'HEAPTRC=log='+heap+#0#0,90000,recoveryOutput);
+      FixtureEnvironment(heap),90000,recoveryOutput);
     SafeLog(stage+'/'+name+'-recover.log',recoveryOutput);
     Check(code=0,name+' recover exit');
     Check(Pos('RUNTIME_RESULT mode=recover calls=0 workers=1 elapsed_ms=',
       recoveryOutput)>0,name+' recover no redelivery');
     Check(FileExists(heap),name+' recovery heap exists');
-    Check(CleanHeap(heap),name+' recovery heap clean');
+    if FileExists(heap) then
+      Check(CleanHeap(heap),name+' recovery heap clean');
     db := TSqlDataBase.Create(path,'',SQLITE_OPEN_READONLY);
     try
       db.Execute('PRAGMA integrity_check',value);
