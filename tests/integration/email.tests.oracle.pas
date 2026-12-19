@@ -503,7 +503,7 @@ var
     try
       ParseHtmlMessage(Wire,mid,subject,body);
     except
-      on E: Exception do
+      on E: EOracleError do
         result := true;
     end;
   end;

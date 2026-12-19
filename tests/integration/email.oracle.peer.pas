@@ -9,6 +9,8 @@ uses
   mormot.lib.openssl11;
 
 type
+  EOracleError = class(Exception);
+
   TOraclePeer = class
   private
     fListener, fClient: integer;
@@ -40,7 +42,7 @@ const
 procedure RequireOracle(Condition: boolean; const Message: string);
 begin
   if not Condition then
-    raise Exception.Create(Message);
+    raise EOracleError.Create(Message);
 end;
 
 constructor TOraclePeer.Create(const Cert, Key: string);
@@ -229,7 +231,7 @@ begin
       try
         Send('221 bye' + EOL);
       except
-        on E: Exception do
+        on E: EOracleError do
           ; // a final reply is not part of the accepted DATA outcome
       end;
     end;
@@ -239,8 +241,13 @@ begin
 end;
 
 function StrictBase64(const Encoded: RawByteString): RawByteString;
+var
+  i: integer;
 begin
   RequireOracle((Encoded <> '') and (Length(Encoded) mod 4 = 0), 'base64 length');
+  for i := 1 to Length(Encoded) do
+    RequireOracle(Encoded[i] in ['A'..'Z','a'..'z','0'..'9','+','/','='],
+      'invalid base64 alphabet');
   result := DecodeStringBase64(Encoded);
   RequireOracle(EncodeStringBase64(result) = Encoded, 'noncanonical base64');
 end;

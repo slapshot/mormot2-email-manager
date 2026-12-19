@@ -39,4 +39,3 @@ EMAIL_ORACLE_MODE=consumer EMAIL_ORACLE_ROOT="$ROOT" EMAIL_ORACLE_EVIDENCE="$E" 
 grep -Fxq 'ORACLE_RESULT assertions=37 failed=0 cases_failed=0' "$E/consumer-oracle.log"
 grep -E '^[[:space:]]*0 unfreed memory blocks' "$E/consumer-oracle-heap.log"
 echo "===== EMAIL INDEPENDENT CONSUMER PASS ====="
-

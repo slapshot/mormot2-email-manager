@@ -128,4 +128,3 @@ if (( RENDER )); then
 else
   run 2>&1 | tee "$STAGE/gate.log"
 fi
-

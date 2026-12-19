@@ -32,4 +32,3 @@ GIT_AUTHOR_NAME='Email Consumer Fixture' GIT_AUTHOR_EMAIL='fixture@example.inval
 [[ "$(git -C "$DEST" ls-tree HEAD dependencies/mormot2-email-manager | awk '{print $1" "$3}')" == "160000 $PIN" ]]
 [[ -z "$(git -C "$DEST" status --porcelain)" ]]
 git -C "$DEST" submodule status --recursive
-
