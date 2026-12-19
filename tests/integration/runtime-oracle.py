@@ -181,14 +181,15 @@ with tempfile.TemporaryDirectory(dir=ROOT) as tls_dir:
         for scenario in ('accepted','rejected','retry','uncertain','crash'):
             wire(ctx,ca,tls,scenario)
 
-for workers in (1,4,8):
-    for repetition in (1,2):
-        name=f'stress-w{workers}-r{repetition}'
-        db=ROOT/(name+'.sqlite3')
-        count=512
-        print(execute(name,command('stress',db,count,workers)),flush=True)
-        rows=inspect(db)
-        require(len(rows)==count and len({row[0] for row in rows})==count,'unique messages')
-        require(all(row[1:7]==(3,1,0,1,0,0) and row[7]>=row[8] for row in rows),'stress journal')
-        print('===== '+name+' PASS =====',flush=True)
+if '--wire-only' not in sys.argv[4:]:
+    for workers in (1,4,8):
+        for repetition in (1,2):
+            name=f'stress-w{workers}-r{repetition}'
+            db=ROOT/(name+'.sqlite3')
+            count=512
+            print(execute(name,command('stress',db,count,workers)),flush=True)
+            rows=inspect(db)
+            require(len(rows)==count and len({row[0] for row in rows})==count,'unique messages')
+            require(all(row[1:7]==(3,1,0,1,0,0) and row[7]>=row[8] for row in rows),'stress journal')
+            print('===== '+name+' PASS =====',flush=True)
 print('===== EMAIL RUNTIME ORACLE PASS =====',flush=True)
