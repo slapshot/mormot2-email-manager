@@ -26,4 +26,17 @@ for dir in core crypt lib net app misc db orm rest soa; do cmd+=("-Fu$src/$dir")
 cmd+=("-Fl$MORMOT/static/x86_64-linux" "-Fu$DEP/src" "-Fu$SMTP/src" "-FU$ROOT/build/units" "-FE$ROOT/build" "-o$ROOT/build/email-demo" "$ROOT/src/email-demo.lpr")
 "${cmd[@]}" 2>&1 | tee "$E/consumer-build.log"
 find build/units -name '*.ppu' -printf '%f\n' | sort > "$E/consumer-units.log"
-python3 scripts/oracle.py "$ROOT/build/email-demo" "$E" "$ROOT/build/fixture" "$ROOT/templates"
+mkdir -p build/oracle-units
+oracle=("$FPC" -MDelphi -O1 -g -gl -gh -Tlinux -Px86_64 -Se10 -B -dNOSQLITE3STATIC)
+for dir in "$src" "$src/core" "$src/net"; do oracle+=("-Fi$dir"); done
+for dir in core crypt lib net app misc db orm rest soa; do oracle+=("-Fu$src/$dir"); done
+oracle+=("-Fl$MORMOT/static/x86_64-linux" "-Fu$ROOT/scripts" "-FU$ROOT/build/oracle-units" "-FE$ROOT/build" "-o$ROOT/build/email-oracle-tests" "$ROOT/scripts/email-oracle-tests.lpr")
+"${oracle[@]}" 2>&1 | tee "$E/consumer-oracle-build.log"
+EMAIL_ORACLE_MODE=consumer EMAIL_ORACLE_ROOT="$ROOT" EMAIL_ORACLE_EVIDENCE="$E" \
+  EMAIL_ORACLE_FIXTURE="$ROOT/build/fixture" EMAIL_ORACLE_BINARY="$ROOT/build/email-demo" \
+  EMAIL_ORACLE_TEMPLATES="$ROOT/templates" HEAPTRC="log=$E/consumer-oracle-heap.log" \
+  timeout 300 "$ROOT/build/email-oracle-tests" | tee "$E/consumer-oracle.log"
+grep -Fxq 'ORACLE_RESULT assertions=37 failed=0 cases_failed=0' "$E/consumer-oracle.log"
+grep -E '^[[:space:]]*0 unfreed memory blocks' "$E/consumer-oracle-heap.log"
+echo "===== EMAIL INDEPENDENT CONSUMER PASS ====="
+

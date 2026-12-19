@@ -105,23 +105,21 @@ run() (
   [[ "$VERSION" == 3.54.1 ]]
   [[ "$SOURCE_ID" == '2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6alt1' ]]
   (cd "$FIXTURE"; HEAPTRC="log=$STAGE/native-heap.log" timeout 120 "$TEST") | tee "$STAGE/native.log"
-  bash scripts/preflight.sh --native-log "$STAGE/native.log"
+  bash scripts/preflight.sh --native-log "$STAGE/native.log" | grep -Fx "NATIVE_RESULT assertions=119 failed=0"
   for f in "$STAGE"/{native,version,source}-heap.log; do
     grep -E '^[[:space:]]*0 unfreed memory blocks' "$f"
   done
   echo "===== BUILD LOOPBACK RUNTIME FIXTURE ====="
   compile email-runtime-fixture tests/integration/email-runtime-fixture.lpr fixture
-  echo "===== NATIVE CONSOLE AND WORKER STRESS ====="
+  echo "===== NATIVE CONSOLE, TLS, RECOVERY AND WORKER STRESS ====="
   compile email-oracle-tests tests/integration/email-oracle-tests.lpr fixture
   ORACLE="$ROOT/build/bin/email-oracle-tests/email-oracle-tests"
-  EMAIL_ORACLE_ROOT="$ROOT" EMAIL_ORACLE_EVIDENCE="$STAGE" \
+  EMAIL_ORACLE_MODE=runtime EMAIL_ORACLE_ROOT="$ROOT" EMAIL_ORACLE_EVIDENCE="$STAGE" \
     EMAIL_ORACLE_FIXTURE="$FIXTURE" \
     EMAIL_ORACLE_BINARY="$ROOT/build/bin/email-runtime-fixture/email-runtime-fixture" \
-    HEAPTRC="log=$STAGE/oracle-heap.log" timeout 660 "$ORACLE" | tee "$STAGE/native-oracle.log"
-  grep -Fxq 'ORACLE_RESULT assertions=87 failed=0 cases_failed=0' "$STAGE/native-oracle.log"
+    HEAPTRC="log=$STAGE/oracle-heap.log" timeout 1800 "$ORACLE" | tee "$STAGE/native-oracle.log"
+  grep -Fxq 'ORACLE_RESULT assertions=237 failed=0 cases_failed=0' "$STAGE/native-oracle.log"
   grep -E '^[[:space:]]*0 unfreed memory blocks' "$STAGE/oracle-heap.log"
-  echo "===== TLS AND SIGKILL RECOVERY (LEGACY ORACLE) ====="
-  python3 tests/integration/runtime-oracle.py "$ROOT/build/bin/email-runtime-fixture/email-runtime-fixture" "$STAGE" "$FIXTURE" --wire-only | tee "$STAGE/runtime-oracle.log"
   echo "===== EMAIL-01B PASS ====="
 )
 # No conditional invocation of run; preserve errexit inside the pipeline.
@@ -130,3 +128,4 @@ if (( RENDER )); then
 else
   run 2>&1 | tee "$STAGE/gate.log"
 fi
+

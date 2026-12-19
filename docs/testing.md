@@ -6,6 +6,21 @@ A1 local gate PASS at the tested commit: [aggregate evidence](evidence-EMAIL-01A
 
 [A2 qualification evidence](evidence-EMAIL-01A2.md). EMAIL-01B adds real loopback TLS, process death and stress; qualification pending.
 
-## Native oracle migration (candidate)
+## EMAIL-NATIVE-TEST-01 candidate (2026-12-19)
 
-The gate now runs the console renderer and six 512-item worker stress scenarios through an independent native `TSynTestsLogged` suite. It uses `TExternalProcess` without output callbacks, per-child HeapTrc evidence, explicit workload counts and read-only SQL. The static source scan and native summary validation use shell tools. The pre-existing Python TLS/crash and consumer oracles remain in the gate until their native replacements are qualified. The original Python stress path remains available for comparison. No qualification is claimed before compiling and running on the pinned toolchain.
+The operative qualification gates are now Python-free. Original Python scripts remain untouched as comparison oracles until the new gates are qualified locally. Production source, persisted schema, component pins and consumer target pin are unchanged.
+
+- The original native unit/port suite must still report exactly 119 assertions.
+- The standalone native oracle runner expects **237 assertions**, zero failed assertions and zero failed cases: console renderer (15), six independent stress runs (72), ten loopback TLS/recovery cases (144), and MIME oracle mutation regression (6).
+- The independent consumer runner expects **37 assertions**, covering both raw HTML/implicit TLS and escaped Mustache/STARTTLS (31), plus the MIME oracle mutation regression (6).
+- The peer uses a loopback-only ephemeral listener, FPC sockets and OpenSSL server primitives, not the SMTP client/compose units. The fixture CA is generated with the openssl executable. The parser is deliberately scoped to the single text/html MIME entity emitted by these fixtures, unfolds headers and independently decodes canonical Base64 using FPC; it is not a general MIME implementation.
+- SQLite verification uses read-only independent SQL against the completed DB, with exact cardinalities, stable IDs, durable outcomes, timestamps, deadlines, FK and integrity checks. Recovery kills only the synthetic child, after the observed acceptance marker; a timeout is never accepted as SIGKILL. Each clean process has its own HeapTrc, including the runner.
+- Shell static preflight preserves source namespace and dependency checks and validates the original suite result; syntax checks include consumer scripts. Renderer remains after tee and pipefail is retained.
+
+Run on the pinned Linux toolchain:
+```sh
+bash scripts/gate.sh
+bash scripts/consumer-gate.sh
+```
+
+Local qualification is pending. The remote authoring environment had no FPC; only shell syntax, source boundary scan and positive/negative summary parsing were executed there. Do not treat expected assertion counts or earlier December evidence as a PASS for this revision.
